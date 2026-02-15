@@ -84,7 +84,7 @@ public:
 	bool isBuilding;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite)
-	TSubclassOf<ABuildingPart> BuildPArtClass;
+	TSubclassOf<ABuildingPart> BuildPartClass;
 
 	UPROPERTY()
 	ABuildingPart* spawnedPart;
@@ -124,5 +124,8 @@ public:
 
 	UFUNCTION()
 	void RotateBuilding();
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "UI")
+	void OnPlayerDeath();
 
 };

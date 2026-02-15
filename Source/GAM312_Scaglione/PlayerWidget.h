@@ -15,7 +15,19 @@ class GAM312_SCAGLIONE_API UPlayerWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	UFUNCTION(BlueprintImplementableEvent)
+	UFUNCTION(BlueprintCallable, Category = "UI")
 	void UpdateBars(float Health1, float Hunger1, float Stamina1);
+
+protected:
+	UPROPERTY(meta = (BindWidget), BlueprintReadOnly)
+	class UProgressBar* healthBar;
+
+protected:
+	UPROPERTY(meta = (BindWidget), BlueprintReadOnly)
+	class UProgressBar* hungerBar;
+
+protected:
+	UPROPERTY(meta = (BindWidget), BlueprintReadOnly)
+	class UProgressBar* staminaBar;
 	
 };

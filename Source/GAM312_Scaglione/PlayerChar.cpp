@@ -46,17 +46,21 @@ void APlayerChar::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	playerUI->UpdateBars(Health, Hunger, Stamina);
-
-	if (isBuilding)
+	if (playerUI)
 	{
-		if (spawnedPart)
-		{
-			FVector StartLocation = PlayerCamComp->GetComponentLocation();
-			FVector Direction = PlayerCamComp->GetForwardVector() * 400.0f;
-			FVector EndLocation = StartLocation + Direction;
-			spawnedPart->SetActorLocation(EndLocation);
-		}
+		float HealthPct = Health / 100.0f;
+		float HungerPct = Hunger / 100.0f;
+		float StaminaPct = Stamina / 100.0f;
+
+		playerUI->UpdateBars(HealthPct, HungerPct, StaminaPct);
+	}
+	
+	if (isBuilding && spawnedPart)
+	{
+		FVector StartLocation = PlayerCamComp->GetComponentLocation();
+		FVector Direction = PlayerCamComp->GetForwardVector() * 400.0f;
+		FVector EndLocation = StartLocation + Direction;
+		spawnedPart->SetActorLocation(EndLocation);
 	}
 
 }
@@ -111,13 +115,13 @@ void APlayerChar::FindObject()
 	QueryParams.bTraceComplex = true;
 	QueryParams.bReturnFaceIndex = true;
 
-	if (isBuilding)
+	if (!isBuilding)
 	{
 		if (GetWorld()->LineTraceSingleByChannel(HitResult, StartLocation, EndLocation, ECC_Visibility, QueryParams))
 		{
 			AResource_M* HitResource = Cast<AResource_M>(HitResult.GetActor());
 
-			if (Stamina > 5.0f)
+			if (Stamina > 5.0f && HitResource)
 			{
 				if (HitResource)
 				{
@@ -167,18 +171,23 @@ void APlayerChar::FindObject()
 
 void APlayerChar::SetHealth(float amount)
 {
-	if (Health + amount < 100)
+	Health = Health + amount;
+
+	if (Health > 100.0f) Health = 100.0f;
+
+	if (Health <= 0)
 	{
-		Health = Health + amount;
+		Health = 0.0f;
+		OnPlayerDeath();
 	}
 }
 
 void APlayerChar::SetHunger(float amount)
 {
-	if (Hunger + amount < 100)
-	{
-		Hunger = Hunger + amount;
-	}
+	Hunger = Hunger + amount;
+
+	if (Hunger > 100.0f) Hunger = 100.0f;
+	if (Hunger < 0.0f) Hunger = 0.0f;
 }
 
 void APlayerChar::SetStamina(float amount)
@@ -251,24 +260,29 @@ void APlayerChar::UpdateResources(float woodAmount, float stoneAmount, FString b
 
 void APlayerChar::SpawnBuilding(int buildingID, bool& isSuccess)
 {
-	if (isBuilding)
+	if (BuildingArray.IsValidIndex(buildingID) && BuildingArray[buildingID] >= 1)
 	{
-		if (BuildingArray[buildingID] >= 1)
+		isBuilding = true;
+
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+		FVector StartLocation = PlayerCamComp->GetComponentLocation();
+		FVector EndLocation = StartLocation + (PlayerCamComp->GetForwardVector() * 450.0f);
+		FRotator myRot(0, 0, 0);
+
+		spawnedPart = GetWorld()->SpawnActor<ABuildingPart>(BuildPartClass, EndLocation, myRot, SpawnParams);
+
+		if (spawnedPart)
 		{
-			isBuilding = true;
-			FActorSpawnParameters SpawmParams;
-			FVector StartLocation = PlayerCamComp->GetComponentLocation();
-			FVector Direction = PlayerCamComp->GetForwardVector() * 400.0f;
-			FVector EndLocation = StartLocation + Direction;
-			FRotator myRot(0, 0, 0);
-
-			BuildingArray[buildingID] = BuildingArray[buildingID] - 1;
-
-			spawnedPart = GetWorld()->SpawnActor<ABuildingPart>(BuildPArtClass, EndLocation, myRot, SpawmParams);
-
+			BuildingArray[buildingID]--;
 			isSuccess = true;
+			
+			if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Green, TEXT("Part Spawned!"));
 		}
-
+	}
+	else
+	{
 		isSuccess = false;
 	}
 }

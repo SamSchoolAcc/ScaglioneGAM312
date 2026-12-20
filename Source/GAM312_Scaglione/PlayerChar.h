@@ -58,27 +58,18 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Player Stats")
 	float Stamina = 100.0f;
-
-	UPROPERTY(EditAnywhere, Category = "Resources")
-	int Wood;
-
-	UPROPERTY(EditAnywhere, Category = "Resources")
-	int Stone;
-
-	UPROPERTY(EditAnywhere, Category = "Resources")
-	int Berry;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Resources")
-	TArray<int> ResourcesArray;
-
-	UPROPERTY(EditAnywhere, Category = "Resources")
-	TArray<FString> ResourcesNameArray;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Resources")
+	TMap<FString, int32> ResourcesMap;
 
 	UPROPERTY(EditAnywhere, Category = "HitMarker")
 	UMaterialInterface* hitDecal;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Building Supplies")
 	TArray<int> BuildingArray;
+
+	UPROPERTY(EditAnywhere, Category = "Building Supplies")
+	TArray<FString> BuildingNameArray;
 
 	UPROPERTY()
 	bool isBuilding;
@@ -113,8 +104,11 @@ public:
 	UFUNCTION()
 	void DecreaseStats();
 
-	UFUNCTION()
-	void GiveResource(float amount, FString resourceType);
+	UFUNCTION(BlueprintCallable, Category = "Resources")
+	void GiveResource(int amount, FString resourceType);
+
+	UFUNCTION(BlueprintPure, Category = "Resources")
+	int32 GetResourceAmount(const FString& resourceType) const;
 
 	UFUNCTION(BlueprintCallable)
 	void UpdateResources(float woodAmount, float stoneAmount, FString buildingObject);

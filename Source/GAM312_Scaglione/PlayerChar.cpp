@@ -18,11 +18,11 @@ APlayerChar::APlayerChar()
 	//Share rotation with controller
 	PlayerCamComp->bUsePawnControlRotation = true;
 
-	BuildingArray.SetNum(3);
-	ResourcesArray.SetNum(3);
-	ResourcesNameArray.Add(TEXT("Wood"));
-	ResourcesNameArray.Add(TEXT("Stone"));
-	ResourcesNameArray.Add(TEXT("Berry"));
+	ResourcesMap.Add(TEXT("Wood"), 0);
+	ResourcesMap.Add(TEXT("Stone"), 0);
+	ResourcesMap.Add(TEXT("Berry"), 0);
+	BuildingNameArray = { TEXT("Wall"), TEXT("Floor"), TEXT("Ceiling") };
+	BuildingArray.Init(0, 3);
 }
 
 // Called when the game starts or when spawned
@@ -74,7 +74,7 @@ void APlayerChar::SetupPlayerInputComponent(UInputComponent* PlayerInputComponen
 	PlayerInputComponent->BindAxis("LookUp", this, &APlayerChar::AddControllerPitchInput);
 	PlayerInputComponent->BindAxis("Turn", this, &APlayerChar::AddControllerYawInput);
 	PlayerInputComponent->BindAction("JumpEvent", IE_Pressed, this, &APlayerChar::StartJump);
-	PlayerInputComponent->BindAction("JumpEvent", IE_Pressed, this, &APlayerChar::StopJump);
+	PlayerInputComponent->BindAction("JumpEvent", IE_Released, this, &APlayerChar::StopJump);
 
 	PlayerInputComponent->BindAction("Interact", IE_Pressed, this, &APlayerChar::FindObject);
 	PlayerInputComponent->BindAction("RotPart", IE_Pressed, this, &APlayerChar::RotateBuilding);
@@ -130,7 +130,7 @@ void APlayerChar::FindObject()
 
 					HitResource->totalResource = HitResource->totalResource - resourceValue;
 
-					if (HitResource->totalResource > resourceValue)
+					if (HitResource->totalResource >= 0)
 					{
 						GiveResource(resourceValue, hitName);
 
@@ -145,12 +145,16 @@ void APlayerChar::FindObject()
 
 
 						SetStamina(-5.0f);
+						
 					}
-					else
+					
+					if (HitResource->totalResource <= 0)
 					{
 						HitResource->Destroy();
-						check(GEngine != nullptr);
-						GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Red, TEXT("Resource Depleted"));
+						if (GEngine)
+						{
+							GEngine->AddOnScreenDebugMessage(-1, 3.0f, FColor::Yellow, TEXT("Resource Depleted"));
+						}
 					}
 				}
 
@@ -161,9 +165,13 @@ void APlayerChar::FindObject()
 	else
 	{
 		isBuilding = false;
-		objectsBuilt = objectsBuilt + 1.0f;
-
-		objWidget->UpdatebuildObj(objectsBuilt);
+		
+		if (objWidget)
+		{
+			objectsBuilt = objectsBuilt + 1.0f;
+			
+			objWidget->UpdatebuildObj(objectsBuilt);
+		}
 
 	}
 	
@@ -192,10 +200,7 @@ void APlayerChar::SetHunger(float amount)
 
 void APlayerChar::SetStamina(float amount)
 {
-	if (Stamina + amount < 100)
-	{
-		Stamina = Stamina + amount;
-	}
+	Stamina = FMath::Clamp(Stamina + amount, 0.0f, 100.0f);
 }
 
 void APlayerChar::DecreaseStats()
@@ -213,48 +218,37 @@ void APlayerChar::DecreaseStats()
 	}
 }
 
-void APlayerChar::GiveResource(float amount, FString resourceType)
+void APlayerChar::GiveResource(int amount, FString resourceType)
 {
-	if (resourceType == "Wood")
-	{
-		ResourcesArray[0] = ResourcesArray[0] + amount;
-	}
+	int32& CurrentAmount = ResourcesMap.FindOrAdd(resourceType);
+	CurrentAmount += amount;
+}
 
-	if (resourceType == "Stone")
+int32 APlayerChar::GetResourceAmount(const FString& resourceType) const
+{
+	if (const int32* FoundAmount = ResourcesMap.Find(resourceType))
 	{
-		ResourcesArray[1] = ResourcesArray[1] + amount;
+		return *FoundAmount;
 	}
-
-	if (resourceType == "Berry")
-	{
-		ResourcesArray[2] = ResourcesArray[2] + amount;
-	}
+	return 0;
 }
 
 void APlayerChar::UpdateResources(float woodAmount, float stoneAmount, FString buildingObject)
 {
-	if (woodAmount <= ResourcesArray[0])
+	int32 BuildIndex = BuildingNameArray.Find(buildingObject);
+	if (woodAmount < 0 || stoneAmount < 0 || !BuildingArray.IsValidIndex(BuildIndex)) return;
+
+	int32 RequiredWood = FMath::RoundToInt(woodAmount);
+	int32 RequiredStone = FMath::RoundToInt(stoneAmount);
+
+	int32* WoodPtr = ResourcesMap.Find(TEXT("Wood"));
+	int32* StonePtr = ResourcesMap.Find(TEXT("Stone"));
+
+	if (WoodPtr && StonePtr && RequiredWood <= *WoodPtr && RequiredStone <= *StonePtr)
 	{
-		if (stoneAmount <= ResourcesArray[1])
-		{
-			ResourcesArray[0] = ResourcesArray[0] - woodAmount;
-			ResourcesArray[1] = ResourcesArray[1] - stoneAmount;
-
-			if (buildingObject == "Wall")
-			{
-				BuildingArray[0] = BuildingArray[0] + 1;
-			}
-
-			if (buildingObject == "Floor")
-			{
-				BuildingArray[1] = BuildingArray[1] + 1;
-			}
-
-			if (buildingObject == "Ceiling")
-			{
-				BuildingArray[2] = BuildingArray[2] + 1;
-			}
-		}
+		*WoodPtr -= RequiredWood;
+		*StonePtr -= RequiredStone;
+		BuildingArray[BuildIndex] += 1;
 	}
 }
 
@@ -289,7 +283,7 @@ void APlayerChar::SpawnBuilding(int buildingID, bool& isSuccess)
 
 void APlayerChar::RotateBuilding()
 {
-	if (isBuilding)
+	if (isBuilding && spawnedPart)
 	{
 		spawnedPart->AddActorWorldRotation(FRotator(0, 90, 0));
 	}
